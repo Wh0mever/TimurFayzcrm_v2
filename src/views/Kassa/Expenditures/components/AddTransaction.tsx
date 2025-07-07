@@ -45,7 +45,8 @@ function AddTransaction({isOpen, setIsOpen, refetch}:addTransactionProps) {
 
     const submit = (data:payment) => {
 	    const numericValue = Number(data.amount.replace(/\s/g, ""));
-        data = {...data, payment_model_type: "OUTLAY", amount: numericValue}
+        const formattedDate = date.format('YYYY-MM-DDTHH:mm:ss[Z]');
+        data = {...data, payment_date:formattedDate, payment_model_type: "OUTLAY", amount: numericValue}
         postNewTransaction({token, data})
             .then((res:response) => {
                 if (res.data) {
@@ -59,10 +60,10 @@ function AddTransaction({isOpen, setIsOpen, refetch}:addTransactionProps) {
         if (newValue) {
             setDate(newValue);
             // Log or save the formatted date string if needed
-            const formattedDate = newValue.format('YYYY-MM-DDTHH:mm:ss[Z]');
-            console.log(formattedDate);
         }
     };
+
+    console.log(date)
 
 	const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
 		const rawValue = event.target.value.replace(/\D/g, "");
