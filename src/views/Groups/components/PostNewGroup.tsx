@@ -137,9 +137,9 @@ const PostNewGroup = ({dialogIsOpen, setDialogIsOpen, refetch, isLoading}:PostNe
                         value={department}
                         required={true}
                     >
-                        <MenuItem value={'SCHOOL'}>Школа</MenuItem>
+                        
                         <MenuItem value={'KINDERGARTEN'}>Дет сад</MenuItem>
-                        <MenuItem value={'CAMP'}>Лагерь</MenuItem>
+                        
                     </Select>
                 </label>
                 <label className={'flex flex-col gap-1'}>

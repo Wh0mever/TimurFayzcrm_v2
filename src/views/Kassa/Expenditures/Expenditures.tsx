@@ -289,8 +289,8 @@ function Expenditures() {
                             }}
                         >
                             <MenuItem value={''}>Не выбрано</MenuItem>
-                            <MenuItem value={'SCHOOL'}>Школа</MenuItem>
-                            <MenuItem value={'CAMP'}>Лагерь</MenuItem>
+                            
+                            
                             <MenuItem value={'KINDERGARTEN'}>Дет сад</MenuItem>
                         </Select>
                     </label>

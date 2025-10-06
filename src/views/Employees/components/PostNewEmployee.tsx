@@ -168,6 +168,7 @@ function PostNewEmployee({dialogIsOpen, setDialogIsOpen}: PostNewEmployee) {
                         <MenuItem value={'CASHIER'}>Кассир</MenuItem>
                         <MenuItem value={'TEACHER'}>Учитель</MenuItem>
                         <MenuItem value={'MANAGER'}>Менеджер</MenuItem>
+                        <MenuItem value={'CASHIER-MANAGER'}>Кассир-Менеджер</MenuItem>
                     </Select>
                 </label>
                 {userType === 'TEACHER' && (
@@ -183,9 +184,9 @@ function PostNewEmployee({dialogIsOpen, setDialogIsOpen}: PostNewEmployee) {
                             value={department}
                             required={true}
                         >
-                            <MenuItem value={'SCHOOL'}>Школа</MenuItem>
+                            
                             <MenuItem value={'KINDERGARTEN'}>Дет сад</MenuItem>
-                            <MenuItem value={'CAMP'}>Лагерь</MenuItem>
+                            
                         </Select>
                     </label>
                 )}

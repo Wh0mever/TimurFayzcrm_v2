@@ -186,8 +186,8 @@ const PostNewGroup = ({dialogIsOpen, setDialogIsOpen, groupData, refetch}:PostNe
                             height:'44px'
                         }}
                     >
-                        <MenuItem value={'SCHOOL'}>Школа</MenuItem>
-                        <MenuItem value={'CAMP'}>Лагерь</MenuItem>
+                        
+                        
                         <MenuItem value={'KINDERGARTEN'}>Дет сад</MenuItem>
                     </Select>
                 </label>
