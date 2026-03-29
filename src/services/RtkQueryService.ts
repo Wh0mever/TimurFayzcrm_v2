@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 
 const RtkQueryService = createApi({
     reducerPath: 'rtkApi',
-    tagTypes: ["Students"],
+    tagTypes: ['Students', 'Bonuses'],
     baseQuery: fetchBaseQuery({
         baseUrl: import.meta.env.VITE_API_URL,
         prepareHeaders: (headers) => {
@@ -52,7 +52,9 @@ const RtkQueryService = createApi({
         }),
         getFilteredStudents: builder.query({
             query: ({ params, sortings, page }) => ({
-                url: page ? `/api/students/?ordering=${sortings}&page=${page}` : `/api/students/?ordering=${sortings}`,
+                url: page
+                    ? `/api/students/?ordering=${sortings}&page=${page}`
+                    : `/api/students/?ordering=${sortings}`,
                 method: 'GET',
                 params: params !== '' ? params : null,
             }),
@@ -97,12 +99,12 @@ const RtkQueryService = createApi({
         // Groups
         getAllGroups: builder.query({
             query: ({ params, page }) => {
-                const url = page ? `/api/groups/?page=${page}` : `/api/groups/`;
+                const url = page ? `/api/groups/?page=${page}` : `/api/groups/`
                 return {
                     url: url,
                     method: 'GET',
                     params: params,
-                };
+                }
             },
         }),
         addNewGroup: builder.mutation({
@@ -279,12 +281,21 @@ const RtkQueryService = createApi({
                 method: 'DELETE',
             }),
         }),
+        getAllBonuses: builder.query({
+            query: ({ params, pageBonus }) => ({
+                url: `/api/student-bonuses/?page=${pageBonus}`,
+                method: 'GET',
+                params: params,
+            }),
+            providesTags: ['Bonuses'],
+        }),
         postNewBonus: builder.mutation({
             query: ({ data }) => ({
                 url: `/api/student-bonuses/`,
                 method: 'POST',
                 body: data,
             }),
+            invalidatesTags: ['Bonuses'],
         }),
         putMarkOnBonus: builder.mutation({
             query: ({ data }) => ({
@@ -292,12 +303,14 @@ const RtkQueryService = createApi({
                 method: 'PUT',
                 body: data,
             }),
+            invalidatesTags: ['Bonuses'],
         }),
         deleteBonus: builder.mutation({
             query: ({ id }) => ({
                 url: `/api/student-bonuses/${id}/`,
                 method: 'DELETE',
             }),
+            invalidatesTags: ['Bonuses'],
         }),
 
         //Outlay CAtegory Item
