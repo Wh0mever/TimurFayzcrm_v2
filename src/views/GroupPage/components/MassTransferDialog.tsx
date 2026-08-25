@@ -1,0 +1,319 @@
+import React, { useMemo, useState } from 'react'
+import { Dialog } from '@/components/ui/Dialog'
+import Button from '@/components/ui/Button'
+import { Checkbox, MenuItem, FormHelperText, Select } from '@mui/material'
+import { Notification, toast } from '@/components/ui'
+import rtkQueryService from '@/services/RtkQueryService'
+import { student } from '@/@types/student'
+import { groups } from '@/@types/group'
+import { HiSwitchHorizontal } from 'react-icons/hi'
+
+interface MassTransferDialogProps {
+    isOpen: boolean
+    setIsOpen: (open: boolean) => void
+    groupData: groups
+    studentsArray: student[]
+    refetch: () => void
+}
+
+interface PreviewRow {
+    student_id: number
+    full_name: string
+    balance_before: string
+    refund: string
+    charge: string
+    balance_after: string
+}
+
+interface PreviewResult {
+    dry_run: boolean
+    students: PreviewRow[]
+    skipped: { student_id: number; full_name: string; reason: string }[]
+    totals: { count: number; skipped_count: number; refund_sum: string; charge_sum: string }
+    warnings: string[]
+}
+
+const fmtMoney = (v: string) => Number(v).toLocaleString('ru-RU')
+
+const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
+    isOpen,
+    setIsOpen,
+    groupData,
+    studentsArray,
+    refetch,
+}) => {
+    const [loading, setLoading] = useState(false)
+    const [selectedGroupId, setSelectedGroupId] = useState<number>(0)
+    const [joinedDate, setJoinedDate] = useState<string>('')
+    const [preview, setPreview] = useState<PreviewResult | null>(null)
+    // По умолчанию отмечены все студенты группы
+    const [uncheckedIds, setUncheckedIds] = useState<Set<number>>(new Set())
+
+    const { data: allGroups, isLoading: groupsLoading } = rtkQueryService.useGetAllGroupsQuery({
+        params: { department: (groupData?.department as string) || 'SCHOOL' },
+    })
+    const [massTransfer] = rtkQueryService.useMassTransferStudentsMutation()
+
+    const allGroupsData = allGroups?.results || allGroups || []
+    const availableGroups = allGroupsData.filter(
+        (g: groups) => g.id && g.id !== groupData?.id,
+    )
+
+    const selectedStudents = useMemo(
+        () => (studentsArray || []).filter((s) => !uncheckedIds.has(s.id as number)),
+        [studentsArray, uncheckedIds],
+    )
+
+    // Любое изменение формы делает предпросмотр неактуальным
+    const invalidatePreview = () => setPreview(null)
+
+    const toggleStudent = (id: number) => {
+        const next = new Set(uncheckedIds)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        setUncheckedIds(next)
+        invalidatePreview()
+    }
+
+    const toggleAll = () => {
+        if (uncheckedIds.size > 0) setUncheckedIds(new Set())
+        else setUncheckedIds(new Set((studentsArray || []).map((s) => s.id as number)))
+        invalidatePreview()
+    }
+
+    const onSelectGroup = (id: number) => {
+        setSelectedGroupId(id)
+        const g = availableGroups.find((g: groups) => g.id === id)
+        // Дата зачисления по умолчанию = дата старта целевой группы
+        if (g?.start_date) setJoinedDate(g.start_date)
+        invalidatePreview()
+    }
+
+    const notify = (type: 'success' | 'danger', text: string) => {
+        toast.push(
+            <Notification title={type === 'success' ? 'Готово' : 'Ошибка'} type={type}>
+                {text}
+            </Notification>,
+        )
+    }
+
+    const runTransfer = async (dryRun: boolean) => {
+        if (!selectedGroupId || !joinedDate || selectedStudents.length === 0) return
+        setLoading(true)
+        try {
+            const res = await massTransfer({
+                data: {
+                    student_ids: selectedStudents.map((s) => s.id),
+                    group_from: groupData?.id,
+                    group_to: selectedGroupId,
+                    joined_date: joinedDate,
+                    dry_run: dryRun,
+                },
+            }).unwrap()
+
+            if (dryRun) {
+                setPreview(res as PreviewResult)
+            } else {
+                notify('success', `Перенесено студентов: ${(res as PreviewResult).totals.count}`)
+                refetch()
+                handleClose()
+            }
+        } catch (e: unknown) {
+            // @ts-ignore
+            const detail = e?.data?.detail || e?.data?.non_field_errors?.[0] || 'Не удалось выполнить перенос'
+            notify('danger', String(detail))
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleClose = () => {
+        setIsOpen(false)
+        setSelectedGroupId(0)
+        setJoinedDate('')
+        setPreview(null)
+        setUncheckedIds(new Set())
+    }
+
+    return (
+        <Dialog isOpen={isOpen} onClose={handleClose} width={720}>
+            <div className="flex flex-col p-2 max-h-[80vh] overflow-y-auto">
+                <div className="flex items-center gap-2 mb-4">
+                    <HiSwitchHorizontal size={24} className="text-blue-600" />
+                    <h2 className="text-xl font-semibold">Перенос группы: {groupData?.name}</h2>
+                </div>
+
+                {/* Выбор студентов */}
+                <div className="mb-4 border rounded-lg">
+                    <div className="flex items-center justify-between px-3 py-2 border-b bg-gray-50">
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                            <Checkbox
+                                size="small"
+                                checked={uncheckedIds.size === 0}
+                                indeterminate={uncheckedIds.size > 0 && selectedStudents.length > 0}
+                                onChange={toggleAll}
+                            />
+                            <span className="font-medium">
+                                Студенты ({selectedStudents.length} из {(studentsArray || []).length})
+                            </span>
+                        </label>
+                        <span className="text-xs text-gray-500">снимите галочку, чтобы не переносить</span>
+                    </div>
+                    <div className="max-h-52 overflow-y-auto">
+                        {(studentsArray || []).map((s) => (
+                            <label
+                                key={s.id}
+                                className="flex items-center justify-between px-3 py-1 hover:bg-gray-50 cursor-pointer"
+                            >
+                                <span className="flex items-center gap-2">
+                                    <Checkbox
+                                        size="small"
+                                        checked={!uncheckedIds.has(s.id as number)}
+                                        onChange={() => toggleStudent(s.id as number)}
+                                    />
+                                    {s.full_name}
+                                </span>
+                                <span
+                                    className={
+                                        Number(s.balance) < 0 ? 'text-red-500 text-sm' : 'text-gray-500 text-sm'
+                                    }
+                                >
+                                    {fmtMoney(String(s.balance ?? 0))} сум
+                                </span>
+                            </label>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Целевая группа и дата */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label className="block text-sm font-medium mb-2">Целевая группа *</label>
+                        <Select
+                            value={selectedGroupId || ''}
+                            onChange={(e) => onSelectGroup(Number(e.target.value))}
+                            disabled={groupsLoading || availableGroups.length === 0}
+                            sx={{ width: '100%', height: '44px' }}
+                            displayEmpty
+                        >
+                            <MenuItem value="" disabled>
+                                {groupsLoading ? 'Загрузка...' : 'Выберите группу'}
+                            </MenuItem>
+                            {availableGroups.map((g: groups) => (
+                                <MenuItem key={g.id} value={g.id}>
+                                    {g.name}
+                                    {g.start_date ? ` (с ${g.start_date})` : ''}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                        {availableGroups.length === 0 && !groupsLoading && (
+                            <FormHelperText>Нет доступных групп для переноса</FormHelperText>
+                        )}
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium mb-2">Дата зачисления *</label>
+                        <input
+                            type="date"
+                            className="w-full h-[44px] border rounded-md px-3"
+                            value={joinedDate}
+                            onChange={(e) => {
+                                setJoinedDate(e.target.value)
+                                invalidatePreview()
+                            }}
+                        />
+                        <FormHelperText>
+                            По умолчанию — дата старта целевой группы. Дата в прошлом = до-начисление за прошедшие месяцы.
+                        </FormHelperText>
+                    </div>
+                </div>
+
+                {/* Предпросмотр */}
+                {preview && (
+                    <div className="mb-4">
+                        {preview.warnings.length > 0 && (
+                            <div className="mb-3 p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 text-sm">
+                                {preview.warnings.map((w, i) => (
+                                    <div key={i}>⚠ {w}</div>
+                                ))}
+                            </div>
+                        )}
+                        <div className="border rounded-lg overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="bg-gray-50">
+                                    <tr>
+                                        <th className="text-left px-3 py-2">Студент</th>
+                                        <th className="text-right px-3 py-2">Баланс</th>
+                                        <th className="text-right px-3 py-2">Возврат</th>
+                                        <th className="text-right px-3 py-2">Начисление</th>
+                                        <th className="text-right px-3 py-2">Баланс после</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {preview.students.map((r) => (
+                                        <tr key={r.student_id} className="border-t">
+                                            <td className="px-3 py-1">{r.full_name}</td>
+                                            <td className="text-right px-3 py-1">{fmtMoney(r.balance_before)}</td>
+                                            <td className="text-right px-3 py-1 text-green-600">
+                                                {Number(r.refund) > 0 ? `+${fmtMoney(r.refund)}` : '—'}
+                                            </td>
+                                            <td className="text-right px-3 py-1 text-red-600">
+                                                {Number(r.charge) > 0 ? `−${fmtMoney(r.charge)}` : '—'}
+                                            </td>
+                                            <td
+                                                className={`text-right px-3 py-1 font-medium ${
+                                                    Number(r.balance_after) < 0 ? 'text-red-600' : ''
+                                                }`}
+                                            >
+                                                {fmtMoney(r.balance_after)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        {preview.skipped.length > 0 && (
+                            <div className="mt-2 text-sm text-gray-500">
+                                Будут пропущены ({preview.skipped.length}):{' '}
+                                {preview.skipped.map((s) => `${s.full_name} (${s.reason.toLowerCase()})`).join(', ')}
+                            </div>
+                        )}
+                        <div className="mt-2 text-sm font-medium">
+                            Итого: перенос {preview.totals.count} студентов, возвраты{' '}
+                            {fmtMoney(preview.totals.refund_sum)} сум, начисления {fmtMoney(preview.totals.charge_sum)} сум
+                        </div>
+                    </div>
+                )}
+
+                {/* Кнопки */}
+                <div className="flex gap-3 pt-2">
+                    <Button variant="default" onClick={handleClose} disabled={loading} className="flex-1">
+                        Отмена
+                    </Button>
+                    {!preview ? (
+                        <Button
+                            variant="solid"
+                            onClick={() => runTransfer(true)}
+                            loading={loading}
+                            disabled={loading || !selectedGroupId || !joinedDate || selectedStudents.length === 0}
+                            className="flex-1"
+                        >
+                            Предпросмотр
+                        </Button>
+                    ) : (
+                        <Button
+                            variant="solid"
+                            onClick={() => runTransfer(false)}
+                            loading={loading}
+                            disabled={loading || preview.totals.count === 0}
+                            className="flex-1 bg-green-600 hover:bg-green-700"
+                        >
+                            Перенести {preview.totals.count} студентов
+                        </Button>
+                    )}
+                </div>
+            </div>
+        </Dialog>
+    )
+}
+
+export default MassTransferDialog
