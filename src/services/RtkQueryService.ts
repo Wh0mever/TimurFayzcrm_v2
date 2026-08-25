@@ -95,6 +95,14 @@ const RtkQueryService = createApi({
             }),
             invalidatesTags: ['Students'],
         }),
+        massTransferStudents: builder.mutation({
+            query: ({ data }) => ({
+                url: `/api/students/mass-transfer/`,
+                method: 'POST',
+                body: data,
+            }),
+            invalidatesTags: ['Students'],
+        }),
 
         // Groups
         getAllGroups: builder.query({
