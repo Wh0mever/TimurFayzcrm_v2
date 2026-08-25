@@ -1,4 +1,5 @@
 import ApiService from './ApiService'
+import appConfig from '@/configs/app.config'
 import type {
     SignInCredential,
     SignUpCredential,
@@ -8,7 +9,7 @@ import type {
 } from '@/@types/auth'
 
 export async function apiSignIn(data: SignInCredential) {
-    return fetch('https://api.timur-fayz.uz/api/users/login/', {
+    return fetch(`${appConfig.apiPrefix}api/users/login/`, {
         method:'POST',
         body: JSON.stringify(data),
         headers:{
