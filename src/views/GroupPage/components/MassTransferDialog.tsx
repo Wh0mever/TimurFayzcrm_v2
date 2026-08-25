@@ -3,6 +3,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import Button from '@/components/ui/Button'
 import { Checkbox, MenuItem, FormHelperText, Select } from '@mui/material'
 import { Notification, toast } from '@/components/ui'
+import dayjs from 'dayjs'
 import rtkQueryService from '@/services/RtkQueryService'
 import { student } from '@/@types/student'
 import { groups } from '@/@types/group'
@@ -84,8 +85,13 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
     const onSelectGroup = (id: number) => {
         setSelectedGroupId(id)
         const g = availableGroups.find((g: groups) => g.id === id)
-        // Дата зачисления по умолчанию = дата старта целевой группы
-        if (g?.start_date) setJoinedDate(g.start_date)
+        // Дата зачисления по умолчанию: старт целевой группы, но не раньше
+        // сегодняшнего дня. Иначе перенос в уже идущую (или прошлогоднюю)
+        // группу до-начислил бы все месяцы с её старта — до 12 месяцев разом.
+        const today = dayjs().format('YYYY-MM-DD')
+        if (g?.start_date) {
+            setJoinedDate(g.start_date > today ? g.start_date : today)
+        }
         invalidatePreview()
     }
 
@@ -99,6 +105,14 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
 
     const runTransfer = async (dryRun: boolean) => {
         if (!selectedGroupId || !joinedDate || selectedStudents.length === 0) return
+        // Применение с до-начислениями — только через явное подтверждение суммы
+        if (!dryRun && preview && Number(preview.totals.charge_sum) > 0) {
+            const ok = confirm(
+                `ВНИМАНИЕ: студентам будет до-начислено ${fmtMoney(preview.totals.charge_sum)} сум ` +
+                    `(дата зачисления в прошлом). Продолжить?`,
+            )
+            if (!ok) return
+        }
         setLoading(true)
         try {
             const res = await massTransfer({
