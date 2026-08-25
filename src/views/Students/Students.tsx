@@ -5,7 +5,7 @@ import { HiPlusCircle } from 'react-icons/hi'
 import rtkQueryService from '@/services/RtkQueryService'
 import PostNewStudent from '@/views/Students/components/PostNewStudent'
 import { useAppSelector } from '@/store'
-import { Input, Spinner } from '@/components/ui'
+import { Input, Notification, Spinner, toast } from '@/components/ui'
 import { IoIosSearch } from 'react-icons/io'
 import { MdFilterAlt } from 'react-icons/md'
 import { Checkbox, DialogContent, MenuItem, Select } from '@mui/material'
@@ -75,6 +75,97 @@ const Students = () => {
         page,
         sortings: sorting,
     })
+
+    // Массовое удаление: выбор галочками + отмена
+    const isManager =
+        authority?.includes('ADMIN') || authority?.includes('MANAGER')
+    const [selectedStudents, setSelectedStudents] = useState<number[]>([])
+    const [bulkLoading, setBulkLoading] = useState(false)
+    const [massDeleteStudents] = rtkQueryService.useMassDeleteStudentsMutation()
+    const [massRestoreStudents] = rtkQueryService.useMassRestoreStudentsMutation()
+    const [fetchAllFiltered, { isFetching: selectingAll }] =
+        rtkQueryService.useLazyGetFilteredStudentsQuery()
+
+    // «Выбрать всех по фильтру»: запрос без page отдаёт полный список
+    const selectAllFiltered = async () => {
+        try {
+            const res = await fetchAllFiltered({
+                params: cleanParams(filter),
+                sortings: sorting,
+            }).unwrap()
+            const list = res?.results || res || []
+            setSelectedStudents(list.map((s: { id: number }) => s.id))
+        } catch {
+            toast.push(
+                <Notification title="Ошибка" type="danger">
+                    Не удалось получить полный список
+                </Notification>,
+            )
+        }
+    }
+
+    const undoDelete = async (ids: number[]) => {
+        try {
+            const res = await massRestoreStudents({
+                data: { student_ids: ids },
+            }).unwrap()
+            toast.push(
+                <Notification title="Готово" type="success">
+                    Восстановлено студентов: {res.count}
+                </Notification>,
+            )
+            refetch()
+        } catch {
+            toast.push(
+                <Notification title="Ошибка" type="danger">
+                    Не удалось восстановить студентов
+                </Notification>,
+            )
+        }
+    }
+
+    const bulkDelete = async () => {
+        if (!selectedStudents.length) return
+        if (!confirm(`Удалить выбранных студентов: ${selectedStudents.length}?`))
+            return
+        setBulkLoading(true)
+        try {
+            const res = await massDeleteStudents({
+                data: { student_ids: selectedStudents },
+            }).unwrap()
+            const deletedIds = (res.deleted || []).map(
+                (d: { id: number }) => d.id,
+            )
+            setSelectedStudents([])
+            refetch()
+            toast.push(
+                <Notification
+                    title={`Удалено студентов: ${res.count}`}
+                    type="success"
+                    duration={15000}
+                >
+                    <div className="flex items-center gap-3">
+                        <span>Действие можно отменить</span>
+                        <Button
+                            size="xs"
+                            variant="solid"
+                            onClick={() => undoDelete(deletedIds)}
+                        >
+                            Отменить
+                        </Button>
+                    </div>
+                </Notification>,
+            )
+        } catch {
+            toast.push(
+                <Notification title="Ошибка" type="danger">
+                    Не удалось удалить студентов
+                </Notification>,
+            )
+        } finally {
+            setBulkLoading(false)
+        }
+    }
 
     const { data: groups, error: groupsError, isLoading: groupsLoading } =
         rtkQueryService.useGetAllGroupsQuery({
@@ -303,6 +394,39 @@ const Students = () => {
                 </div>
             </div>
 
+            {isManager && (
+                <div className="mb-3 flex items-center gap-3 flex-wrap p-3 rounded-lg border bg-gray-50">
+                    <span className="font-medium">
+                        Выбрано: {selectedStudents.length}
+                    </span>
+                    <Button
+                        size="sm"
+                        variant="solid"
+                        color="red-500"
+                        loading={bulkLoading}
+                        disabled={bulkLoading || selectedStudents.length === 0}
+                        onClick={bulkDelete}
+                    >
+                        Удалить выбранных
+                    </Button>
+                    <Button
+                        size="sm"
+                        disabled={selectedStudents.length === 0}
+                        onClick={() => setSelectedStudents([])}
+                    >
+                        Снять выделение
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="plain"
+                        loading={selectingAll}
+                        onClick={selectAllFiltered}
+                    >
+                        Выбрать всех по фильтру ({totalCount})
+                    </Button>
+                </div>
+            )}
+
             {/* @ts-ignore */}
             <StudentsTable
                 setSorting={setSorting}
@@ -312,6 +436,11 @@ const Students = () => {
                 pageSize={pageSize}
                 setPage={setPage}
                 totalCount={totalCount}
+                checkMode={isManager}
+                //@ts-ignore
+                selectedStudents={selectedStudents}
+                //@ts-ignore
+                setSelectedStudents={setSelectedStudents}
             />
 
             {dialogIsOpen && (

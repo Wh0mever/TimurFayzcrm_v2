@@ -103,6 +103,22 @@ const RtkQueryService = createApi({
             }),
             invalidatesTags: ['Students'],
         }),
+        massDeleteStudents: builder.mutation({
+            query: ({ data }) => ({
+                url: `/api/students/mass-delete/`,
+                method: 'POST',
+                body: data,
+            }),
+            invalidatesTags: ['Students'],
+        }),
+        massRestoreStudents: builder.mutation({
+            query: ({ data }) => ({
+                url: `/api/students/mass-restore/`,
+                method: 'POST',
+                body: data,
+            }),
+            invalidatesTags: ['Students'],
+        }),
 
         // Groups
         getAllGroups: builder.query({
