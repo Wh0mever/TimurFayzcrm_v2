@@ -32,7 +32,7 @@ const paymentMethods = {
     HUMO: 'HUMO',
     UZCARD: 'UZCARD',
     CLICK: 'CLICK',
-    UZUM: 'UZUM',
+    UZUM: 'QR',
 }
 
 interface FilterParams {
@@ -409,7 +409,7 @@ function Expenditures() {
                                     <MenuItem value={'UZCARD'}>UzCard</MenuItem>
                                     <MenuItem value={'CLICK'}>Click</MenuItem>
                                     <MenuItem value={'PAYME'}>Payme</MenuItem>
-                                    <MenuItem value={'UZUM '}>Uzum</MenuItem>
+                                    <MenuItem value={'UZUM '}>QR</MenuItem>
                                 </Select>
                             </label>
                             <label className={'flex flex-col gap-1  w-[160px]'}>

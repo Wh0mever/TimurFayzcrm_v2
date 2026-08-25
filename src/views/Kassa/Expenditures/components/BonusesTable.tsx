@@ -25,7 +25,7 @@ const paymentMethods = {
     UZCARD: 'UZCARD',
     CLICK: 'CLICK',
     PAYME: 'PAYME',
-    UZUM: 'UZUM',
+    UZUM: 'QR',
 }
 
 interface expTableProps {
@@ -111,13 +111,13 @@ function BonusesTable({
                                 <Td>
                                     {payment?.payment_model_type ===
                                         'STUDENT' && (
-                                        <Link to={`/receipt/${payment?.id}`}>
-                                            <BsReceipt
-                                                size={20}
-                                                color={'gray'}
-                                            />
-                                        </Link>
-                                    )}
+                                            <Link to={`/receipt/${payment?.id}`}>
+                                                <BsReceipt
+                                                    size={20}
+                                                    color={'gray'}
+                                                />
+                                            </Link>
+                                        )}
                                     <MdEdit
                                         onClick={() => {
                                             setCurrentTrs(payment)
@@ -143,13 +143,13 @@ function BonusesTable({
 
                                         {payment?.payment_model_type ===
                                             'STUDENT' && (
-                                            <Link to={`/receipt/${payment.id}`}>
-                                                <BsReceipt
-                                                    size={20}
-                                                    color={'gray'}
-                                                />
-                                            </Link>
-                                        )}
+                                                <Link to={`/receipt/${payment.id}`}>
+                                                    <BsReceipt
+                                                        size={20}
+                                                        color={'gray'}
+                                                    />
+                                                </Link>
+                                            )}
                                         <MdEdit
                                             onClick={() => {
                                                 setCurrentTrs(payment)
