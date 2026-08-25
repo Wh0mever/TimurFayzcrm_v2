@@ -6,6 +6,7 @@ import AddStudent from "@/views/GroupPage/components/AddStudent";
 import MassTransferDialog from "@/views/GroupPage/components/MassTransferDialog";
 import {Button, Spinner} from "@/components/ui";
 import GoBackButton from "@/components/shared/GoBackButton";
+import {useAppSelector} from "@/store";
 
 const GroupPage = () => {
     const adminData = localStorage.getItem("admin");
@@ -27,6 +28,9 @@ const GroupPage = () => {
     const {data: filteredStudents, refetch, isLoading} = rtkQueryService.useGetFilteredStudentsQuery({token, params:{group:groupId}, sortings:sorting})
     const [open, setOpen] = useState<boolean>(false)
     const [transferOpen, setTransferOpen] = useState<boolean>(false)
+    // Массовый перенос — только администратор (сервер тоже вернёт 403 остальным)
+    const {authority} = useAppSelector((state) => state.auth.user)
+    const isAdmin = authority?.includes('ADMIN')
 
     if(isLoading) {
         return(
@@ -42,7 +46,7 @@ const GroupPage = () => {
             <div className={'flex justify-between mt-5'}>
                 <h1 className={'mb-10'}>{groupData?.name}</h1>
                 <div className={'flex gap-3'}>
-                    <Button onClick={() => setTransferOpen(true)} variant={'default'}>Перенос группы</Button>
+                    {isAdmin && <Button onClick={() => setTransferOpen(true)} variant={'default'}>Перенос группы</Button>}
                     <Button onClick={() => setOpen(true)} variant={'solid'}>Добавить студента</Button>
                 </div>
             </div>
