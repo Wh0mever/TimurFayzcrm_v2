@@ -76,9 +76,8 @@ const Students = () => {
         sortings: sorting,
     })
 
-    // Массовое удаление: выбор галочками + отмена
-    const isManager =
-        authority?.includes('ADMIN') || authority?.includes('MANAGER')
+    // Массовое удаление: выбор галочками + отмена — ТОЛЬКО администратор
+    const isAdmin = authority?.includes('ADMIN')
     const [selectedStudents, setSelectedStudents] = useState<number[]>([])
     const [bulkLoading, setBulkLoading] = useState(false)
     const [massDeleteStudents] = rtkQueryService.useMassDeleteStudentsMutation()
@@ -394,7 +393,7 @@ const Students = () => {
                 </div>
             </div>
 
-            {isManager && (
+            {isAdmin && (
                 <div className="mb-3 flex items-center gap-3 flex-wrap p-3 rounded-lg border bg-gray-50">
                     <span className="font-medium">
                         Выбрано: {selectedStudents.length}
@@ -436,7 +435,7 @@ const Students = () => {
                 pageSize={pageSize}
                 setPage={setPage}
                 totalCount={totalCount}
-                checkMode={isManager}
+                checkMode={isAdmin}
                 //@ts-ignore
                 selectedStudents={selectedStudents}
                 //@ts-ignore
