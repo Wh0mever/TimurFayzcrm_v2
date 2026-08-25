@@ -6,6 +6,7 @@ import { Button, Input, Notification, Spinner, toast } from '@/components/ui'
 import { IoIosSearch } from 'react-icons/io'
 import { groups } from '@/@types/group'
 import { FilterParams, Sorting } from '@/@types/student'
+import { useAppSelector } from '@/store'
 
 const StudentsDebt = () => {
     const initialFilterData = {
@@ -20,6 +21,15 @@ const StudentsDebt = () => {
     const [sorting, setSorting] = useState<string>()
     const [checkMode, setCheckMode] = useState<boolean>(false)
     const [selectedStudents, setSelectedStudents] = useState([])
+
+    // Для администратора галочки видны всегда + доступно массовое удаление
+    const { authority } = useAppSelector((state) => state.auth.user)
+    const isAdmin = authority?.includes('ADMIN')
+    const [bulkLoading, setBulkLoading] = useState(false)
+    const [massDeleteStudents] = RtkQueryService.useMassDeleteStudentsMutation()
+    const [massRestoreStudents] = RtkQueryService.useMassRestoreStudentsMutation()
+    const [fetchAllFiltered, { isFetching: selectingAll }] =
+        RtkQueryService.useLazyGetFilteredStudentsQuery()
 
     const [page, setPage] = useState<number>(1)
     const [pageSize, setPageSize] = useState(20)
@@ -67,6 +77,88 @@ const StudentsDebt = () => {
         setFilter(initialFilterData)
         setPage(1)
         refetch()
+    }
+
+    // «Выбрать всех по фильтру»: запрос без page отдаёт полный список
+    const selectAllFiltered = async () => {
+        try {
+            const res = await fetchAllFiltered({
+                params: cleanParams(filter),
+                sortings: sorting,
+            }).unwrap()
+            const list = res?.results || res || []
+            //@ts-ignore
+            setSelectedStudents(list.map((s: { id: number }) => s.id))
+        } catch {
+            toast.push(
+                <Notification title="Ошибка" type="danger">
+                    Не удалось получить полный список
+                </Notification>,
+            )
+        }
+    }
+
+    const undoDelete = async (ids: number[]) => {
+        try {
+            const res = await massRestoreStudents({
+                data: { student_ids: ids },
+            }).unwrap()
+            toast.push(
+                <Notification title="Готово" type="success">
+                    Восстановлено студентов: {res.count}
+                </Notification>,
+            )
+            refetch()
+        } catch {
+            toast.push(
+                <Notification title="Ошибка" type="danger">
+                    Не удалось восстановить студентов
+                </Notification>,
+            )
+        }
+    }
+
+    const bulkDelete = async () => {
+        if (!selectedStudents.length) return
+        if (!confirm(`Удалить выбранных студентов: ${selectedStudents.length}?`))
+            return
+        setBulkLoading(true)
+        try {
+            const res = await massDeleteStudents({
+                data: { student_ids: selectedStudents },
+            }).unwrap()
+            const deletedIds = (res.deleted || []).map(
+                (d: { id: number }) => d.id,
+            )
+            setSelectedStudents([])
+            refetch()
+            toast.push(
+                <Notification
+                    title={`Удалено студентов: ${res.count}`}
+                    type="success"
+                    duration={15000}
+                >
+                    <div className="flex items-center gap-3">
+                        <span>Действие можно отменить</span>
+                        <Button
+                            size="xs"
+                            variant="solid"
+                            onClick={() => undoDelete(deletedIds)}
+                        >
+                            Отменить
+                        </Button>
+                    </div>
+                </Notification>,
+            )
+        } catch {
+            toast.push(
+                <Notification title="Ошибка" type="danger">
+                    Не удалось удалить студентов
+                </Notification>,
+            )
+        } finally {
+            setBulkLoading(false)
+        }
     }
 
     if (isLoading) {
@@ -222,7 +314,7 @@ const StudentsDebt = () => {
                             >
                                 Сбросить
                             </Button>
-                            {!checkMode && (
+                            {!checkMode && !isAdmin && (
                                 <Button
                                     type="button"
                                     onClick={() => setCheckMode(true)}
@@ -231,7 +323,7 @@ const StudentsDebt = () => {
                                     Выбрать для отправки СМС
                                 </Button>
                             )}
-                            {checkMode && (
+                            {(checkMode || isAdmin) && (
                                 <Button
                                     type="button"
                                     disabled={isSendingSms}
@@ -245,8 +337,40 @@ const StudentsDebt = () => {
                         </div>
                     </div>
                 </div>
+                {isAdmin && (
+                    <div className="mb-3 mt-3 flex items-center gap-3 flex-wrap p-3 rounded-lg border bg-gray-50">
+                        <span className="font-medium">
+                            Выбрано: {selectedStudents.length}
+                        </span>
+                        <Button
+                            size="sm"
+                            variant="solid"
+                            color="red-500"
+                            loading={bulkLoading}
+                            disabled={bulkLoading || selectedStudents.length === 0}
+                            onClick={bulkDelete}
+                        >
+                            Удалить выбранных
+                        </Button>
+                        <Button
+                            size="sm"
+                            disabled={selectedStudents.length === 0}
+                            onClick={() => setSelectedStudents([])}
+                        >
+                            Снять выделение
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="plain"
+                            loading={selectingAll}
+                            onClick={selectAllFiltered}
+                        >
+                            Выбрать всех по фильтру ({totalCount})
+                        </Button>
+                    </div>
+                )}
                 <StudentsTable
-                    checkMode={checkMode}
+                    checkMode={checkMode || isAdmin}
                     setSorting={setSorting}
                     refetch={refetch}
                     totalCount={totalCount}
