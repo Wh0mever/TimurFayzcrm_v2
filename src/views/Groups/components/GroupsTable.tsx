@@ -58,7 +58,7 @@ const GroupsTable: React.FC<GroupsTable> = ({
                         <Th>Цена</Th>
                         <Th>Дата старта</Th>
                         <Th>Дата завершения</Th>
-                        {authority?.includes('MANAGER') && <Th>Действие</Th>}
+                        {(authority?.includes('MANAGER') || authority?.includes('CASHIER-MANAGER')) && <Th>Действие</Th>}
                         {authority?.includes('ADMIN') && <Th>Действие</Th>}
                     </Tr>
                 </THead>
@@ -87,7 +87,7 @@ const GroupsTable: React.FC<GroupsTable> = ({
                             <Td>{formatNumber(group.price)}</Td>
                             <Td>{group?.start_date?.split('T')[0]}</Td>
                             <Td>{group?.end_date?.split('T')[0]}</Td>
-                            {authority?.includes('MANAGER') && (
+                            {(authority?.includes('MANAGER') || authority?.includes('CASHIER-MANAGER')) && (
                                 <Td>
                                     <div>
                                         <Link to={`/group/${group.id}/`}>

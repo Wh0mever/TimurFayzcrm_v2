@@ -112,6 +112,7 @@ function UpdateForm({ employeeData, setDialogIsOpen }:UpdateEmployeeDetails) {
                     <MenuItem value={'CASHIER'}>Кассир</MenuItem>
                     <MenuItem value={'TEACHER'}>Учитель</MenuItem>
                     <MenuItem value={'MANAGER'}>Менеджер</MenuItem>
+                    <MenuItem value={'CASHIER-MANAGER'}>Кассир-Менеджер</MenuItem>
                 </Select>
                 <Button
                     block

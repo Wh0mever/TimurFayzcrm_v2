@@ -96,7 +96,7 @@ const PostNewGroup = ({dialogIsOpen, setDialogIsOpen, groupData, refetch}:PostNe
             maxWidth='sm'
         >
             <DialogContent>
-            {authority?.includes('MANAGER') && (
+            {(authority?.includes('MANAGER') || authority?.includes('CASHIER-MANAGER')) && (
                 <>
                     <h2>Исправление данных группы </h2>
                     <form
@@ -119,7 +119,7 @@ const PostNewGroup = ({dialogIsOpen, setDialogIsOpen, groupData, refetch}:PostNe
                 </>
             )}
 
-            {!authority?.includes('MANAGER') && (
+            {!(authority?.includes('MANAGER') || authority?.includes('CASHIER-MANAGER')) && (
                 <>
                 <h2>Изменение группы {groupData.name}</h2>
             <form
@@ -186,8 +186,8 @@ const PostNewGroup = ({dialogIsOpen, setDialogIsOpen, groupData, refetch}:PostNe
                             height:'44px'
                         }}
                     >
-                        <MenuItem value={'SCHOOL'}>Школа</MenuItem>
-                        <MenuItem value={'CAMP'}>Лагерь</MenuItem>
+                        
+                        
                         <MenuItem value={'KINDERGARTEN'}>Дет сад</MenuItem>
                     </Select>
                 </label>

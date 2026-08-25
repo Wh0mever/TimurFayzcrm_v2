@@ -147,7 +147,7 @@ const Students = () => {
                         `${first_name} ${last_name}`}
                 </h1>
                 <div className="w-30">
-                    {(authority?.includes('MANAGER') ||
+                    {(authority?.includes('MANAGER') || authority?.includes('CASHIER-MANAGER') ||
                         authority?.includes('ADMIN')) && (
                         <Button
                             block
@@ -189,9 +189,9 @@ const Students = () => {
                                 className="w-full"
                             >
                                 <MenuItem value="">Не выбрано</MenuItem>
-                                <MenuItem value="SCHOOL">Школа</MenuItem>
+                                
                                 <MenuItem value="KINDERGARTEN">Дет сад</MenuItem>
-                                <MenuItem value="CAMP">Лагерь</MenuItem>
+
                             </Select>
                         </label>
                         <label className="w-[18%]">

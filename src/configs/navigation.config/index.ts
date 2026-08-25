@@ -23,7 +23,7 @@ const navigationConfig: NavigationTree[] = [
         translateKey: 'Студенты',
         icon: 'students',
         type: NAV_ITEM_TYPE_COLLAPSE,
-        authority: ['CASHIER', 'ADMIN', 'TEACHER', 'MANAGER'],
+        authority: ['CASHIER', 'ADMIN', 'TEACHER', 'MANAGER', 'CASHIER-MANAGER'],
         subMenu: [
             {
                 key: 'students/students',
@@ -32,7 +32,7 @@ const navigationConfig: NavigationTree[] = [
                 translateKey: 'Список студентов',
                 icon: '',
                 type: NAV_ITEM_TYPE_ITEM,
-                authority: ['CASHIER', 'ADMIN', 'MANAGER'],
+                authority: ['CASHIER', 'ADMIN', 'MANAGER', 'CASHIER-MANAGER'],
                 subMenu: [],
             },
             {
@@ -42,7 +42,7 @@ const navigationConfig: NavigationTree[] = [
                 translateKey: 'Список должников',
                 icon: '',
                 type: NAV_ITEM_TYPE_ITEM,
-                authority: ['CASHIER', 'ADMIN', 'TEACHER'],
+                authority: ['CASHIER', 'ADMIN', 'TEACHER', 'CASHIER-MANAGER'],
                 subMenu: [],
             },
         ],
@@ -54,7 +54,7 @@ const navigationConfig: NavigationTree[] = [
         translateKey: 'Группы',
         icon: 'groups',
         type: NAV_ITEM_TYPE_ITEM,
-        authority: ['ADMIN', 'MANAGER'],
+        authority: ['ADMIN', 'MANAGER', 'CASHIER-MANAGER'],
         subMenu: [],
     },
     {
@@ -74,7 +74,7 @@ const navigationConfig: NavigationTree[] = [
         translateKey: 'Касса',
         icon: 'kassa',
         type: NAV_ITEM_TYPE_COLLAPSE,
-        authority: ['CASHIER', 'ACCAUNTANT', 'ADMIN'],
+        authority: ['CASHIER', 'ACCAUNTANT', 'ADMIN', 'CASHIER-MANAGER'],
         subMenu: [
             {
                 key: 'kassa/expenditures',
@@ -83,7 +83,7 @@ const navigationConfig: NavigationTree[] = [
                 translateKey: 'Транзакции',
                 icon: '',
                 type: NAV_ITEM_TYPE_ITEM,
-                authority: ['ADMIN', 'CASHIER'],
+                authority: ['ADMIN', 'CASHIER', 'CASHIER-MANAGER'],
                 subMenu: [],
             },
             {
@@ -93,7 +93,7 @@ const navigationConfig: NavigationTree[] = [
                 translateKey: 'Расходы',
                 icon: '',
                 type: NAV_ITEM_TYPE_ITEM,
-                authority: ['ADMIN', 'CASHIER'],
+                authority: ['ADMIN', 'CASHIER', 'CASHIER-MANAGER'],
                 subMenu: [],
             }
         ],

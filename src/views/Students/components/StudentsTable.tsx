@@ -231,7 +231,7 @@ const StudentsTable: React.FC<StudentsTable> = ({
                         <Th>Номер телефона</Th>
                         <Th>Доп. номер телефона</Th>
                         <Th>Дата рождения</Th>
-                        {!authority?.includes('MANAGER') && (
+                        {!(authority?.includes('MANAGER')) && (
                             <Th>
                                 <div className="flex gap-1 items-center">
                                     <span>Баланс</span>
@@ -271,8 +271,8 @@ const StudentsTable: React.FC<StudentsTable> = ({
                         )}
                         <Th>Лиц. счет</Th>
                         {authority?.includes('TEACHER') && null}
-                        {authority?.includes('CASHIER') && <Th>Действие</Th>}
-                        {authority?.includes('MANAGER') && <Th>Действие</Th>}
+                        {(authority?.includes('CASHIER') || authority?.includes('CASHIER-MANAGER')) && <Th>Действие</Th>}
+                        {(authority?.includes('MANAGER')) && <Th>Действие</Th>}
                         {authority?.includes('ADMIN') && <Th>Действие</Th>}
                     </Tr>
                 </THead>
@@ -335,39 +335,16 @@ const StudentsTable: React.FC<StudentsTable> = ({
                             <Td>{student.phone_number}</Td>
                             <Td>{student.parent_phone_number}</Td>
                             <Td>{student.birthday_date}</Td>
-                            {!authority?.includes('MANAGER') && (
+                            {!(authority?.includes('MANAGER')) && (
                                 //@ts-ignore
                                 <Td>{formatNumber(student?.balance)}</Td>
                             )}
                             <Td>{student.account_number}</Td>
-                            {authority?.includes('MANAGER') && (
-                                <Td>
-                                    <div className={'flex gap-1'}>
-                                        <MdEdit
-                                            onClick={() => {
-                                                setDialogIsOpen(true)
-                                                setCurrentStd(student)
-                                            }}
-                                            className={'cursor-pointer'}
-                                            size={20}
-                                            color={'gray'}
-                                        />
-                                        <HiSwitchHorizontal
-                                            onClick={() => {
-                                                setTransferIsOpen(true)
-                                                setCurrentStd(student)
-                                            }}
-                                            className={'cursor-pointer'}
-                                            size={20}
-                                            color={'gray'}
-                                            title="Перевести в другую группу"
-                                        />
-                                    </div>
-                                </Td>
-                            )}
+
                             {authority?.includes('ADMIN') && (
                                 <Td>
                                     <div className={'flex gap-1'}>
+
                                         <MdDelete
                                             onClick={() =>
                                                 sendDeleteRequest(student?.id)
@@ -413,34 +390,43 @@ const StudentsTable: React.FC<StudentsTable> = ({
                                 </Td>
                             )}
                             {authority?.includes('TEACHER') && null}
-                            {authority?.includes('CASHIER') && (
+                            {(authority?.includes('CASHIER') || authority?.includes('CASHIER-MANAGER')) && (
                                 <Td className={'flex gap-1'}>
-                                    <div className={'flex gap-1'}>
-                                        <Link
-                                            to={`/student/transactionHistory/${student.id}`}
-                                        >
-                                            <IoMdEye size={20} color={'gray'} />
-                                        </Link>
-                                        <BsCurrencyDollar
-                                            onClick={() => {
-                                                setPaymentIsOpen(true)
-                                                setCurrentStd(student)
-                                            }}
-                                            className={'cursor-pointer'}
-                                            size={20}
-                                            color={'gray'}
-                                        />
-                                        <HiSwitchHorizontal
-                                            onClick={() => {
-                                                setTransferIsOpen(true)
-                                                setCurrentStd(student)
-                                            }}
-                                            className={'cursor-pointer'}
-                                            size={20}
-                                            color={'gray'}
-                                            title="Перевести в другую группу"
-                                        />
-                                    </div>
+
+                                    <MdEdit
+                                        onClick={() => {
+                                            setDialogIsOpen(true)
+                                            setCurrentStd(student)
+                                        }}
+                                        className={'cursor-pointer'}
+                                        size={20}
+                                        color={'gray'}
+                                    />
+                                    <Link
+                                        to={`/student/transactionHistory/${student.id}`}
+                                    >
+                                        <IoMdEye size={20} color={'gray'} />
+                                    </Link>
+                                    <BsCurrencyDollar
+                                        onClick={() => {
+                                            setPaymentIsOpen(true)
+                                            setCurrentStd(student)
+                                        }}
+                                        className={'cursor-pointer'}
+                                        size={20}
+                                        color={'gray'}
+                                    />
+                                    <HiSwitchHorizontal
+                                        onClick={() => {
+                                            setTransferIsOpen(true)
+                                            setCurrentStd(student)
+                                        }}
+                                        className={'cursor-pointer'}
+                                        size={20}
+                                        color={'gray'}
+                                        title="Перевести в другую группу"
+                                    />
+
                                 </Td>
                             )}
                         </Tr>

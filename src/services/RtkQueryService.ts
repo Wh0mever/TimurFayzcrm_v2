@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 
 const RtkQueryService = createApi({
     reducerPath: 'rtkApi',
-    tagTypes: ["Students"],
+    tagTypes: ['Students'],
     baseQuery: fetchBaseQuery({
         baseUrl: import.meta.env.VITE_API_URL,
         prepareHeaders: (headers) => {
@@ -56,6 +56,7 @@ const RtkQueryService = createApi({
                 method: 'GET',
                 params: params !== '' ? params : null,
             }),
+            providesTags: ['Students'],
         }),
         addNewStudent: builder.mutation({
             query: ({ data }) => ({
@@ -297,6 +298,13 @@ const RtkQueryService = createApi({
             query: ({ id }) => ({
                 url: `/api/student-bonuses/${id}/`,
                 method: 'DELETE',
+            }),
+        }),
+        getAllBonuses: builder.query({
+            query: ({ params, page }) => ({
+                url: `/api/student-bonuses/?page=${page}`,
+                method: 'GET',
+                params: params,
             }),
         }),
 

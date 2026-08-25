@@ -150,11 +150,11 @@ const StudentsDebt = () => {
                                     }
                                 >
                                     <MenuItem value={''}>Не выбрано</MenuItem>
-                                    <MenuItem value={'SCHOOL'}>Школа</MenuItem>
+                                    
                                     <MenuItem value={'KINDERGARTEN'}>
                                         Дет сад
                                     </MenuItem>
-                                    <MenuItem value={'CAMP'}>Лагерь</MenuItem>
+                                    
                                 </Select>
                             </label>
                             <label className="w-[18%]">

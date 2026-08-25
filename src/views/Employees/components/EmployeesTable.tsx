@@ -22,6 +22,7 @@ const userTypes = {
     CASHIER :'Кассир ',
     ACCOUNTANT  :'Бухгалтер ',
     TEACHER  :'Учитель ',
+    'CASHIER-MANAGER': 'Кассир-Менеджер'
 }
 
 

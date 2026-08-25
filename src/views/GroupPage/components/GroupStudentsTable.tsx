@@ -163,7 +163,7 @@ const GroupStudentsTable = (props:GroupStudentsTable) => {
                             </div>
                         </div>
                     </Th>
-                    {authority?.includes('MANAGER') && (
+                    {(authority?.includes('MANAGER') || authority?.includes('CASHIER-MANAGER')) && (
                         null
                     )}
                     {authority?.includes('ADMIN') && (
@@ -184,7 +184,7 @@ const GroupStudentsTable = (props:GroupStudentsTable) => {
                             <Td>{std.birthday_date}</Td>
                             <Td>{std.joined_date}</Td>
                             <Td>{std.balance}</Td>
-                            {authority?.includes('MANAGER') && (
+                            {(authority?.includes('MANAGER') || authority?.includes('CASHIER-MANAGER')) && (
                                 // <Td className={'flex gap-1'}>
                                 //     <MdDelete onClick={() => sendDeleteRequest(std.id, std)} className={'cursor-pointer'} size={20} color={'gray'}/>
                                 //     <MdEdit onClick={() => {
