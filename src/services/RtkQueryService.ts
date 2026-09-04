@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 
 const RtkQueryService = createApi({
     reducerPath: 'rtkApi',
-    tagTypes: ['Students'],
+    tagTypes: ['Students', 'Groups'],
     baseQuery: fetchBaseQuery({
         baseUrl: import.meta.env.VITE_API_URL,
         prepareHeaders: (headers) => {
@@ -100,7 +100,8 @@ const RtkQueryService = createApi({
                 method: 'POST',
                 body: data,
             }),
-            invalidatesTags: ['Students'],
+            // перенос может создать новую группу — список групп должен обновиться
+            invalidatesTags: ['Students', 'Groups'],
         }),
         massDeleteStudents: builder.mutation({
             query: ({ data }) => ({
@@ -129,6 +130,7 @@ const RtkQueryService = createApi({
                     params: params,
                 };
             },
+            providesTags: ['Groups'],
         }),
         addNewGroup: builder.mutation({
             query: ({ data }) => ({
