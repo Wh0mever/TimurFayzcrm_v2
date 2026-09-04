@@ -50,8 +50,11 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
     // По умолчанию отмечены все студенты группы
     const [uncheckedIds, setUncheckedIds] = useState<Set<number>>(new Set())
 
+    // Целевые группы — того же отдела, что и текущая. Если отдел неизвестен
+    // (детали группы его не отдали) — показываем все группы, а не подставляем
+    // SCHOOL: на садовских инстансах это давало пустой список и «мёртвую» кнопку.
     const { data: allGroups, isLoading: groupsLoading } = rtkQueryService.useGetAllGroupsQuery({
-        params: { department: (groupData?.department as string) || 'SCHOOL' },
+        params: groupData?.department ? { department: groupData.department as string } : {},
     })
     const [massTransfer] = rtkQueryService.useMassTransferStudentsMutation()
 
