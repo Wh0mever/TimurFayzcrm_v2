@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Dialog } from '@/components/ui/Dialog'
 import Button from '@/components/ui/Button'
 import { Checkbox, MenuItem, FormHelperText, Select } from '@mui/material'
@@ -45,6 +45,27 @@ interface NewGroupForm {
 
 const fmtMoney = (v: string) => Number(v).toLocaleString('ru-RU')
 
+// Первое понятное сообщение из тела ошибки DRF: detail -> non_field_errors -> вложенные поля (new_group.price: ...)
+const extractError = (e: unknown, fallback: string): string => {
+    const err = e as { data?: unknown }
+    const data = err?.data
+    if (!data || typeof data !== 'object') return fallback
+    const d = data as Record<string, unknown>
+    if (typeof d.detail === 'string') return d.detail
+    const walk = (v: unknown, path: string): string | null => {
+        if (typeof v === 'string') return path ? `${path}: ${v}` : v
+        if (Array.isArray(v)) { for (const x of v) { const r = walk(x, path); if (r) return r } return null }
+        if (v && typeof v === 'object') {
+            for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+                const r = walk(x, k === 'non_field_errors' ? path : path ? `${path}.${k}` : k)
+                if (r) return r
+            }
+        }
+        return null
+    }
+    return walk(d, '') || fallback
+}
+
 const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
     isOpen,
     setIsOpen,
@@ -61,6 +82,8 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
     // «Создать новую группу»: клон текущей (отдел, преподаватель, расписание)
     // с новыми датами и ценой — перенос на следующий год одной кнопкой
     const [createNew, setCreateNew] = useState(false)
+    // защита от устаревшего ответа dry-run: любое изменение формы инвалидирует запрос
+    const previewReqId = useRef(0)
     const [newGroup, setNewGroup] = useState<NewGroupForm>({
         name: '',
         start_date: '',
@@ -87,7 +110,10 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
     )
 
     // Любое изменение формы делает предпросмотр неактуальным
-    const invalidatePreview = () => setPreview(null)
+    const invalidatePreview = () => {
+        previewReqId.current += 1
+        setPreview(null)
+    }
 
     const toggleStudent = (id: number) => {
         const next = new Set(uncheckedIds)
@@ -122,8 +148,9 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
         if (on) {
             const start = dayjs().format('YYYY-MM-DD')
             const end = dayjs().add(1, 'year').subtract(1, 'day').format('YYYY-MM-DD')
+            const y = dayjs().year()
             setNewGroup({
-                name: groupData?.name || '',
+                name: groupData?.name ? `${groupData.name} ${y}/${String(y + 1).slice(-2)}` : '',
                 start_date: start,
                 end_date: end,
                 price: String(groupData?.price ?? ''),
@@ -144,15 +171,27 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
         invalidatePreview()
     }
 
+    const priceValid = newGroup.price !== '' && /^\d+(\.\d{1,2})?$/.test(newGroup.price)
+
     const newGroupValid =
         newGroup.name.trim() !== '' &&
+        newGroup.name.trim().length <= 255 &&
         newGroup.start_date !== '' &&
         newGroup.end_date !== '' &&
         newGroup.end_date > newGroup.start_date &&
-        newGroup.price !== '' &&
-        Number(newGroup.price) >= 0
+        priceValid
 
-    const targetReady = createNew ? newGroupValid : !!selectedGroupId
+    // окно дат целевой группы — дата зачисления обязана попадать в него
+    const selectedGroup = availableGroups.find((g: groups) => g.id === selectedGroupId)
+    const targetWindow = createNew
+        ? { start: newGroup.start_date, end: newGroup.end_date }
+        : { start: selectedGroup?.start_date || '', end: selectedGroup?.end_date || '' }
+    const joinedInWindow =
+        !!joinedDate &&
+        (!targetWindow.start || joinedDate >= targetWindow.start) &&
+        (!targetWindow.end || joinedDate <= targetWindow.end)
+
+    const targetReady = (createNew ? newGroupValid : !!selectedGroupId) && joinedInWindow
 
     const notify = (type: 'success' | 'danger', text: string) => {
         toast.push(
@@ -166,12 +205,14 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
         if (!targetReady || !joinedDate || selectedStudents.length === 0) return
         // Применение с до-начислениями — только через явное подтверждение суммы
         if (!dryRun && preview && Number(preview.totals.charge_sum) > 0) {
+            const details = preview.warnings.length ? `\n\n${preview.warnings.join('\n')}` : ''
             const ok = confirm(
-                `ВНИМАНИЕ: студентам будет до-начислено ${fmtMoney(preview.totals.charge_sum)} сум ` +
-                    `(дата зачисления в прошлом). Продолжить?`,
+                `ВНИМАНИЕ: студентам будет начислено ${fmtMoney(preview.totals.charge_sum)} сум ` +
+                    `(${preview.totals.count} студ.).${details}\n\nПродолжить?`,
             )
             if (!ok) return
         }
+        const myReqId = previewReqId.current
         setLoading(true)
         try {
             const res = await massTransfer({
@@ -190,10 +231,19 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                         : { group_to: selectedGroupId }),
                     joined_date: joinedDate,
                     dry_run: dryRun,
+                    // применение: сервер сверит суммы с подтверждёнными в предпросмотре
+                    ...(!dryRun && preview
+                        ? {
+                              expected_charge_sum: preview.totals.charge_sum,
+                              expected_refund_sum: preview.totals.refund_sum,
+                          }
+                        : {}),
                 },
             }).unwrap()
 
             if (dryRun) {
+                // форму успели изменить, пока ждали ответ — этот предпросмотр уже неактуален
+                if (previewReqId.current !== myReqId) return
                 setPreview(res as PreviewResult)
             } else {
                 const r = res as PreviewResult
@@ -207,9 +257,9 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                 handleClose()
             }
         } catch (e: unknown) {
-            // @ts-ignore
-            const detail = e?.data?.detail || e?.data?.non_field_errors?.[0] || 'Не удалось выполнить перенос'
-            notify('danger', String(detail))
+            notify('danger', extractError(e, 'Не удалось выполнить перенос'))
+            // после неудачного применения — только через новый предпросмотр
+            if (!dryRun) invalidatePreview()
         } finally {
             setLoading(false)
         }
@@ -289,10 +339,14 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                             <label className="block text-sm font-medium mb-2">Название новой группы *</label>
                             <input
                                 type="text"
+                                maxLength={255}
                                 className="w-full h-[44px] border rounded-md px-3"
                                 value={newGroup.name}
                                 onChange={(e) => updateNewGroup('name', e.target.value)}
                             />
+                            {newGroup.name.trim() === (groupData?.name || '').trim() && (
+                                <FormHelperText>Имя совпадает с текущей группой — в списках их будет не отличить</FormHelperText>
+                            )}
                         </div>
                         <div>
                             <label className="block text-sm font-medium mb-2">Дата начала *</label>
@@ -324,7 +378,10 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                                 value={newGroup.price}
                                 onChange={(e) => updateNewGroup('price', e.target.value)}
                             />
-                            {newGroup.price !== '' && Number(newGroup.price) === 0 && (
+                            {newGroup.price !== '' && !priceValid && (
+                                <FormHelperText error>Цена: неотрицательное число, не более 2 знаков после точки</FormHelperText>
+                            )}
+                            {priceValid && Number(newGroup.price) === 0 && (
                                 <FormHelperText error>Цена 0 — списания по группе будут нулевыми</FormHelperText>
                             )}
                         </div>
@@ -362,14 +419,22 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                             type="date"
                             className="w-full h-[44px] border rounded-md px-3"
                             value={joinedDate}
+                            min={targetWindow.start || undefined}
+                            max={targetWindow.end || undefined}
                             onChange={(e) => {
                                 setJoinedDate(e.target.value)
                                 invalidatePreview()
                             }}
                         />
-                        <FormHelperText>
-                            По умолчанию — дата старта целевой группы. Дата в прошлом = до-начисление за прошедшие месяцы.
-                        </FormHelperText>
+                        {joinedDate && !joinedInWindow ? (
+                            <FormHelperText error>
+                                Дата должна быть в пределах обучения целевой группы ({targetWindow.start} — {targetWindow.end})
+                            </FormHelperText>
+                        ) : (
+                            <FormHelperText>
+                                По умолчанию — дата старта целевой группы. Дата в прошлом = до-начисление за прошедшие месяцы.
+                            </FormHelperText>
+                        )}
                     </div>
                 </div>
 
