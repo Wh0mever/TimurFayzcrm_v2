@@ -32,6 +32,15 @@ interface PreviewResult {
     skipped: { student_id: number; full_name: string; reason: string }[]
     totals: { count: number; skipped_count: number; refund_sum: string; charge_sum: string }
     warnings: string[]
+    group_to?: { id: number | null; name: string; price: string }
+    new_group_created?: boolean
+}
+
+interface NewGroupForm {
+    name: string
+    start_date: string
+    end_date: string
+    price: string
 }
 
 const fmtMoney = (v: string) => Number(v).toLocaleString('ru-RU')
@@ -49,6 +58,15 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
     const [preview, setPreview] = useState<PreviewResult | null>(null)
     // По умолчанию отмечены все студенты группы
     const [uncheckedIds, setUncheckedIds] = useState<Set<number>>(new Set())
+    // «Создать новую группу»: клон текущей (отдел, преподаватель, расписание)
+    // с новыми датами и ценой — перенос на следующий год одной кнопкой
+    const [createNew, setCreateNew] = useState(false)
+    const [newGroup, setNewGroup] = useState<NewGroupForm>({
+        name: '',
+        start_date: '',
+        end_date: '',
+        price: '',
+    })
 
     // Целевые группы — того же отдела, что и текущая. Если отдел неизвестен
     // (детали группы его не отдали) — показываем все группы, а не подставляем
@@ -98,6 +116,44 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
         invalidatePreview()
     }
 
+    const toggleCreateNew = (on: boolean) => {
+        setCreateNew(on)
+        setSelectedGroupId(0)
+        if (on) {
+            const start = dayjs().format('YYYY-MM-DD')
+            const end = dayjs().add(1, 'year').subtract(1, 'day').format('YYYY-MM-DD')
+            setNewGroup({
+                name: groupData?.name || '',
+                start_date: start,
+                end_date: end,
+                price: String(groupData?.price ?? ''),
+            })
+            setJoinedDate(start)
+        } else {
+            setJoinedDate('')
+        }
+        invalidatePreview()
+    }
+
+    const updateNewGroup = (field: keyof NewGroupForm, value: string) => {
+        setNewGroup((prev) => ({ ...prev, [field]: value }))
+        if (field === 'start_date' && value) {
+            const today = dayjs().format('YYYY-MM-DD')
+            setJoinedDate(value > today ? value : today)
+        }
+        invalidatePreview()
+    }
+
+    const newGroupValid =
+        newGroup.name.trim() !== '' &&
+        newGroup.start_date !== '' &&
+        newGroup.end_date !== '' &&
+        newGroup.end_date > newGroup.start_date &&
+        newGroup.price !== '' &&
+        Number(newGroup.price) >= 0
+
+    const targetReady = createNew ? newGroupValid : !!selectedGroupId
+
     const notify = (type: 'success' | 'danger', text: string) => {
         toast.push(
             <Notification title={type === 'success' ? 'Готово' : 'Ошибка'} type={type}>
@@ -107,7 +163,7 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
     }
 
     const runTransfer = async (dryRun: boolean) => {
-        if (!selectedGroupId || !joinedDate || selectedStudents.length === 0) return
+        if (!targetReady || !joinedDate || selectedStudents.length === 0) return
         // Применение с до-начислениями — только через явное подтверждение суммы
         if (!dryRun && preview && Number(preview.totals.charge_sum) > 0) {
             const ok = confirm(
@@ -122,7 +178,16 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                 data: {
                     student_ids: selectedStudents.map((s) => s.id),
                     group_from: groupData?.id,
-                    group_to: selectedGroupId,
+                    ...(createNew
+                        ? {
+                              new_group: {
+                                  name: newGroup.name.trim(),
+                                  start_date: newGroup.start_date,
+                                  end_date: newGroup.end_date,
+                                  price: newGroup.price,
+                              },
+                          }
+                        : { group_to: selectedGroupId }),
                     joined_date: joinedDate,
                     dry_run: dryRun,
                 },
@@ -131,7 +196,13 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
             if (dryRun) {
                 setPreview(res as PreviewResult)
             } else {
-                notify('success', `Перенесено студентов: ${(res as PreviewResult).totals.count}`)
+                const r = res as PreviewResult
+                notify(
+                    'success',
+                    r.new_group_created
+                        ? `Создана группа «${r.group_to?.name}», перенесено студентов: ${r.totals.count}`
+                        : `Перенесено студентов: ${r.totals.count}`,
+                )
                 refetch()
                 handleClose()
             }
@@ -150,6 +221,7 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
         setJoinedDate('')
         setPreview(null)
         setUncheckedIds(new Set())
+        setCreateNew(false)
     }
 
     return (
@@ -202,9 +274,66 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                     </div>
                 </div>
 
+                {/* Режим: существующая группа или новая */}
+                <label className="flex items-center gap-2 mb-3 cursor-pointer select-none">
+                    <Checkbox size="small" checked={createNew} onChange={(e) => toggleCreateNew(e.target.checked)} />
+                    <span className="font-medium">Создать новую группу</span>
+                    <span className="text-xs text-gray-500">
+                        — клон этой группы (отдел, преподаватель, расписание) с новыми датами и ценой
+                    </span>
+                </label>
+
+                {createNew && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 p-3 rounded-lg border bg-gray-50">
+                        <div className="sm:col-span-2">
+                            <label className="block text-sm font-medium mb-2">Название новой группы *</label>
+                            <input
+                                type="text"
+                                className="w-full h-[44px] border rounded-md px-3"
+                                value={newGroup.name}
+                                onChange={(e) => updateNewGroup('name', e.target.value)}
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium mb-2">Дата начала *</label>
+                            <input
+                                type="date"
+                                className="w-full h-[44px] border rounded-md px-3"
+                                value={newGroup.start_date}
+                                onChange={(e) => updateNewGroup('start_date', e.target.value)}
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium mb-2">Дата окончания *</label>
+                            <input
+                                type="date"
+                                className="w-full h-[44px] border rounded-md px-3"
+                                value={newGroup.end_date}
+                                onChange={(e) => updateNewGroup('end_date', e.target.value)}
+                            />
+                            {newGroup.end_date && newGroup.start_date && newGroup.end_date <= newGroup.start_date && (
+                                <FormHelperText error>Окончание должно быть позже начала</FormHelperText>
+                            )}
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium mb-2">Цена в месяц, сум *</label>
+                            <input
+                                type="number"
+                                min={0}
+                                className="w-full h-[44px] border rounded-md px-3"
+                                value={newGroup.price}
+                                onChange={(e) => updateNewGroup('price', e.target.value)}
+                            />
+                            {newGroup.price !== '' && Number(newGroup.price) === 0 && (
+                                <FormHelperText error>Цена 0 — списания по группе будут нулевыми</FormHelperText>
+                            )}
+                        </div>
+                    </div>
+                )}
+
                 {/* Целевая группа и дата */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                    <div>
+                    <div className={createNew ? 'hidden' : ''}>
                         <label className="block text-sm font-medium mb-2">Целевая группа *</label>
                         <Select
                             value={selectedGroupId || ''}
@@ -311,7 +440,7 @@ const MassTransferDialog: React.FC<MassTransferDialogProps> = ({
                             variant="solid"
                             onClick={() => runTransfer(true)}
                             loading={loading}
-                            disabled={loading || !selectedGroupId || !joinedDate || selectedStudents.length === 0}
+                            disabled={loading || !targetReady || !joinedDate || selectedStudents.length === 0}
                             className="flex-1"
                         >
                             Предпросмотр
